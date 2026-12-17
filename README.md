@@ -43,17 +43,25 @@ After the first load the app runs fully offline.
 
 Puzzles the solver can't finish with these techniques are discarded, so every puzzle can be solved by logic alone. Hard is the rarest grade (about 1 in 300 minimal puzzles). That's why the bank is bundled instead of generated on the phone.
 
-### Controls (digit-first)
+### Controls
 
-- Tap a digit to arm it, then tap cells to place it. Tapping a cell that already holds that digit clears it.
-- **notes:** while it's on, tapping a cell toggles the armed digit as a pencil mark. Placing a digit removes it from the notes of every peer automatically.
-- **erase:** arms the eraser.
-- **cands:** fills every empty cell with its valid candidates and removes impossible ones from your existing notes.
-- **hint:** first checks for wrong digits, then for notes that rule out the correct digit. After that it finds the easiest logical step from your current notes. It highlights the pattern (two shades for coloring, struck-through red for eliminations), and **apply** carries the step out.
-- **check:** marks wrong digits.
-- Tap the timer to pause.
+**Digit-first (default):** tap a digit to arm it, then tap cells, or swipe across them to fill several at once (one undo step). In notes mode, tapping toggles a pencil mark and long-pressing writes the digit itself. When a digit is finished, the next one is armed automatically.
+**Cell-first (settings → input):** tap a cell, then tap a digit.
 
-**Assisted games:** hints, cands, check and the "show wrong digits live" setting mark the game as *assisted*. Assisted wins don't count toward best or average times, and they reset the streak. Conflict highlighting doesn't count as assistance, because it never looks at the solution.
+- **cands:** overwrites every empty cell with all its valid candidates. Undo restores your old notes.
+- **hint:** ignores your notes. It works from the true candidates plus eliminations from hints you've applied, so partial notes never block it. Progressive by default: 1) technique + region, 2) the pattern highlighted, 3) the full explanation + apply.
+- **check:** marks wrong digits. Tap the timer to pause.
+
+Hints, cands, check and "show wrong digits live" mark the game as *assisted*. Assisted wins don't count toward best or average times.
+
+### Settings (≡ → settings)
+
+- **look:** theme mode; presets (phosphor, amber CRT, ice blue, high contrast); true-black AMOLED; color pickers for background, board and both line weights; sizes for digits, notes, pad and tool row (auto grows them to fill tall screens); board position; remaining counts or hiding finished digits. Picking a preset resets the custom colors for that mode.
+- **input:** digit-first or cell-first, swipe, long-press write and its delay, auto-advance.
+- **assists:** mistake mode, hint depth, highlights (peers, same digit, cells where the armed digit can't go, cells with exactly two candidates).
+- **feedback:** haptics off/light/strong, sounds (terminal blips or soft clicks) and volume, a flash when a row, column or box is finished, keep the screen on.
+
+Stats include a summary, solve times per level (with a rolling average), the techniques your solves needed, and a calendar heatmap.
 
 ## Regenerate the bank
 

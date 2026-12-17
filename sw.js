@@ -1,5 +1,5 @@
 /* Cache-first service worker. Bump VERSION on every deploy so phones pick up the update. */
-const VERSION = 'sudoku-v1';
+const VERSION = 'sudoku-v2';
 const ASSETS = [
   './', 'index.html', 'style.css', 'app.js', 'solver.js', 'worker.js', 'puzzles.json',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png',

@@ -4,8 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>Sudoku</title>
-  <meta name="theme-color" content="#0b0f0d" media="(prefers-color-scheme: dark)">
-  <meta name="theme-color" content="#e6e9e3" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0b0f0d">
   <meta name="description" content="Offline sudoku with technique-graded puzzles and explained hints.">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png">
@@ -22,32 +21,34 @@
 
     <main>
       <div id="board-wrap">
-        <div id="board" role="grid" aria-label="Sudoku board"></div>
+        <div id="board" class="board" role="grid" aria-label="Sudoku board"></div>
         <div id="paused" hidden><div>// paused<br><small>tap to resume</small></div></div>
       </div>
 
       <div id="status" aria-live="polite"><span class="caret">&gt;</span> <span id="status-text">ready</span></div>
 
-      <div id="hint" hidden>
-        <div class="hint-head"><span id="hint-tech">HINT</span></div>
-        <div id="hint-text"></div>
-        <div class="hint-actions">
-          <button id="hint-apply" class="chip accent">apply</button>
-          <button id="hint-close" class="chip">close</button>
+      <div id="controls">
+        <div id="tools">
+          <button data-tool="undo" aria-label="Undo"><span class="ic">↶</span><span class="lb">undo</span></button>
+          <button data-tool="redo" aria-label="Redo"><span class="ic">↷</span><span class="lb">redo</span></button>
+          <button data-tool="erase" aria-label="Eraser"><span class="ic">⌫</span><span class="lb">erase</span></button>
+          <button data-tool="notes" aria-label="Notes mode"><span class="ic">✎</span><span class="lb">notes</span></button>
+          <button data-tool="auto" aria-label="Fill candidates"><span class="ic">⋯</span><span class="lb">cands</span></button>
+          <button data-tool="hint" aria-label="Hint"><span class="ic">?</span><span class="lb">hint</span></button>
+          <button data-tool="check" aria-label="Check"><span class="ic">✓</span><span class="lb">check</span></button>
+        </div>
+        <div id="pad"></div>
+
+        <div id="hint" hidden>
+          <div class="hint-head"><span id="hint-tech">HINT</span><span id="hint-stage"></span></div>
+          <div id="hint-text"></div>
+          <div class="hint-actions">
+            <button id="hint-more" class="chip">show more</button>
+            <button id="hint-apply" class="chip accent">apply</button>
+            <button id="hint-close" class="chip">close</button>
+          </div>
         </div>
       </div>
-
-      <div id="tools">
-        <button data-tool="undo" aria-label="Undo"><span class="ic">↶</span><span class="lb">undo</span></button>
-        <button data-tool="redo" aria-label="Redo"><span class="ic">↷</span><span class="lb">redo</span></button>
-        <button data-tool="erase" aria-label="Eraser"><span class="ic">⌫</span><span class="lb">erase</span></button>
-        <button data-tool="notes" aria-label="Notes mode"><span class="ic">✎</span><span class="lb">notes</span></button>
-        <button data-tool="auto" aria-label="Fill candidates"><span class="ic">⋯</span><span class="lb">cands</span></button>
-        <button data-tool="hint" aria-label="Hint"><span class="ic">?</span><span class="lb">hint</span></button>
-        <button data-tool="check" aria-label="Check"><span class="ic">✓</span><span class="lb">check</span></button>
-      </div>
-
-      <div id="pad"></div>
     </main>
   </div>
 
@@ -67,35 +68,109 @@
     </div>
   </dialog>
 
-  <dialog id="dlg-stats">
-    <h2>// stats</h2>
-    <table id="stats-table"></table>
-    <p class="fine">Best and average times only count unassisted wins. The streak counts consecutive unassisted wins; an assisted win or an abandoned game resets it.</p>
-    <div class="menu-foot"><button class="chip" data-close>close</button></div>
+  <!-- Full-screen stats -->
+  <dialog id="dlg-stats" class="full">
+    <div class="full-head">
+      <h2>// stats</h2>
+      <button class="chip" data-close>done</button>
+    </div>
+    <nav class="tabs" data-tabs="stats">
+      <button data-tab="summary" class="on">summary</button>
+      <button data-tab="times">times</button>
+      <button data-tab="techs">techniques</button>
+      <button data-tab="cal">calendar</button>
+    </nav>
+    <div class="full-body">
+      <section data-pane="summary">
+        <table id="stats-table"></table>
+        <p class="fine">Best and average times only count unassisted wins. The streak counts consecutive unassisted wins; an assisted win or an abandoned game resets it.</p>
+      </section>
+      <section data-pane="times" hidden>
+        <div class="seg" id="times-level"></div>
+        <div id="times-chart" class="chart"></div>
+        <div id="times-readout" class="readout">tap a dot</div>
+        <table id="times-table" class="mini-table"></table>
+      </section>
+      <section data-pane="techs" hidden>
+        <div class="seg" id="techs-level"></div>
+        <p class="fine">How many of your solved puzzles needed each technique (at least once on the logical solving path).</p>
+        <div id="techs-chart" class="chart"></div>
+      </section>
+      <section data-pane="cal" hidden>
+        <div id="cal-chart" class="chart"></div>
+        <div id="cal-readout" class="readout">tap a day</div>
+      </section>
+    </div>
   </dialog>
 
-  <dialog id="dlg-settings">
-    <h2>// settings</h2>
-    <label class="set">mistakes
-      <select id="set-mistakes">
-        <option value="request">on request (check button)</option>
-        <option value="conflicts">show conflicts live</option>
-        <option value="immediate">show wrong digits live*</option>
-      </select>
-    </label>
-    <label class="set">theme
-      <select id="set-theme">
-        <option value="system">follow system</option>
-        <option value="dark">dark</option>
-        <option value="light">light</option>
-      </select>
-    </label>
-    <label class="set chk"><input type="checkbox" id="set-haptics"> haptics</label>
-    <label class="set chk"><input type="checkbox" id="set-peers"> highlight row / col / box</label>
-    <p class="fine">* Marks the game as assisted. So do hints, filling candidates and the check button. Conflict highlighting doesn't, because it never looks at the solution.</p>
-    <div class="menu-foot">
-      <button class="chip danger" id="reset-stats">reset stats</button>
-      <button class="chip" data-close>close</button>
+  <!-- Full-screen settings -->
+  <dialog id="dlg-settings" class="full">
+    <div class="full-head">
+      <h2>// settings</h2>
+      <button class="chip" data-close>done</button>
+    </div>
+    <nav class="tabs" data-tabs="settings">
+      <button data-tab="look" class="on">look</button>
+      <button data-tab="input">input</button>
+      <button data-tab="assists">assists</button>
+      <button data-tab="feedback">feedback</button>
+      <button data-tab="data">data</button>
+    </nav>
+    <div class="preview-wrap" id="preview-wrap"><div id="preview" class="board"></div></div>
+    <div class="full-body" id="settings-body">
+      <section data-pane="look">
+        <div class="set"><span>theme mode</span><div class="seg" data-set="theme" data-opts="system:follow system,dark:dark,light:light"></div></div>
+        <div class="set"><span>preset</span><div class="seg" data-set="preset" data-opts="phosphor:phosphor,amber:amber crt,ice:ice blue,contrast:high contrast"></div></div>
+        <label class="set chk"><input type="checkbox" data-set="amoled"> true black (AMOLED) in dark mode</label>
+        <h3>colors <small id="color-mode-note"></small></h3>
+        <div id="pickers"></div>
+        <h3>sizes</h3>
+        <div class="set"><span>digits <b data-val="digitSize"></b></span><input type="range" min="70" max="130" step="5" data-set="digitSize"></div>
+        <div class="set"><span>notes <b data-val="noteSize"></b></span><input type="range" min="70" max="150" step="5" data-set="noteSize"></div>
+        <div class="set"><span>number pad height <b data-val="padH"></b></span><input type="range" min="0" max="140" step="4" data-set="padH"><small class="fine">far left = auto (grows to fill the screen)</small></div>
+        <div class="set"><span>tool row height <b data-val="toolH"></b></span><input type="range" min="0" max="90" step="2" data-set="toolH"><small class="fine">far left = auto</small></div>
+        <h3>layout</h3>
+        <div class="set"><span>board position</span><div class="seg" data-set="boardPos" data-opts="top:top,center:center,bottom:near controls"></div></div>
+        <div class="set"><span>number pad shows</span><div class="seg" data-set="padCounts" data-opts="remaining:remaining count,hide:hide finished digits"></div></div>
+      </section>
+
+      <section data-pane="input" hidden>
+        <div class="set"><span>input mode</span><div class="seg" data-set="inputMode" data-opts="digit:digit first,cell:cell first"></div>
+          <small class="fine">Digit first: arm a digit, then tap or swipe cells. Cell first: tap a cell, then a digit.</small></div>
+        <label class="set chk"><input type="checkbox" data-set="swipe"> swipe across cells to fill the armed digit</label>
+        <label class="set chk"><input type="checkbox" data-set="longPress"> in notes mode, long-press a cell to write the digit</label>
+        <label class="set chk"><input type="checkbox" data-set="autoAdvance"> when a digit is finished, arm the next one</label>
+        <div class="set"><span>long-press delay <b data-val="longPressMs"></b></span><input type="range" min="250" max="800" step="50" data-set="longPressMs"></div>
+      </section>
+
+      <section data-pane="assists" hidden>
+        <div class="set"><span>mistakes</span><div class="seg col" data-set="mistakes" data-opts="request:on request (check button),conflicts:show conflicts live,immediate:show wrong digits live *"></div></div>
+        <div class="set"><span>hints</span><div class="seg" data-set="hintMode" data-opts="progressive:progressive (3 steps),full:all at once"></div></div>
+        <h3>highlights</h3>
+        <label class="set chk"><input type="checkbox" data-set="hlPeers"> row / column / box of the selected cell</label>
+        <label class="set chk"><input type="checkbox" data-set="hlSame"> same digit and its notes</label>
+        <label class="set chk"><input type="checkbox" data-set="hlPossible"> dim cells where the armed digit can't go</label>
+        <label class="set chk"><input type="checkbox" data-set="hlBivalue"> mark cells with exactly two candidates</label>
+        <p class="fine">* Marks the game as assisted. So do hints, filling candidates and the check button. Conflict highlighting and the two candidate-based highlights don't.</p>
+      </section>
+
+      <section data-pane="feedback" hidden>
+        <div class="set"><span>haptics</span><div class="seg" data-set="haptics" data-opts="off:off,light:light,strong:strong"></div></div>
+        <label class="set chk"><input type="checkbox" data-set="sound"> sounds</label>
+        <div class="set"><span>sound style</span><div class="seg" data-set="soundStyle" data-opts="blip:terminal blips,click:soft clicks"></div></div>
+        <div class="set"><span>volume <b data-val="volume"></b></span><input type="range" min="5" max="100" step="5" data-set="volume"></div>
+        <label class="set chk"><input type="checkbox" data-set="flash"> flash when a row, column or box is finished</label>
+        <label class="set chk"><input type="checkbox" data-set="wake"> keep the screen on while playing</label>
+      </section>
+
+      <section data-pane="data" hidden>
+        <p class="fine">Everything is stored on this phone only (browser storage of this app).</p>
+        <div class="stack">
+          <button class="chip danger" id="reset-stats">reset stats + history</button>
+          <button class="chip danger" id="reset-settings">reset all settings</button>
+        </div>
+        <p class="fine" id="about"></p>
+      </section>
     </div>
   </dialog>
 
