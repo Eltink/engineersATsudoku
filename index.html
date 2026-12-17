@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Sudoku</title>
+  <meta name="theme-color" content="#0b0f0d" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#e6e9e3" media="(prefers-color-scheme: light)">
+  <meta name="description" content="Offline sudoku with technique-graded puzzles and explained hints.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <header>
+      <button id="btn-menu" class="hdr-btn" aria-label="Menu">≡</button>
+      <div class="hdr-title"><span class="prompt">~/sudoku</span> <span id="lbl-level">—</span><span id="lbl-assist" class="assist" hidden>assisted</span></div>
+      <button id="btn-timer" class="hdr-btn timer" aria-label="Pause">00:00</button>
+    </header>
+
+    <main>
+      <div id="board-wrap">
+        <div id="board" role="grid" aria-label="Sudoku board"></div>
+        <div id="paused" hidden><div>// paused<br><small>tap to resume</small></div></div>
+      </div>
+
+      <div id="status" aria-live="polite"><span class="caret">&gt;</span> <span id="status-text">ready</span></div>
+
+      <div id="hint" hidden>
+        <div class="hint-head"><span id="hint-tech">HINT</span></div>
+        <div id="hint-text"></div>
+        <div class="hint-actions">
+          <button id="hint-apply" class="chip accent">apply</button>
+          <button id="hint-close" class="chip">close</button>
+        </div>
+      </div>
+
+      <div id="tools">
+        <button data-tool="undo" aria-label="Undo"><span class="ic">↶</span><span class="lb">undo</span></button>
+        <button data-tool="redo" aria-label="Redo"><span class="ic">↷</span><span class="lb">redo</span></button>
+        <button data-tool="erase" aria-label="Eraser"><span class="ic">⌫</span><span class="lb">erase</span></button>
+        <button data-tool="notes" aria-label="Notes mode"><span class="ic">✎</span><span class="lb">notes</span></button>
+        <button data-tool="auto" aria-label="Fill candidates"><span class="ic">⋯</span><span class="lb">cands</span></button>
+        <button data-tool="hint" aria-label="Hint"><span class="ic">?</span><span class="lb">hint</span></button>
+        <button data-tool="check" aria-label="Check"><span class="ic">✓</span><span class="lb">check</span></button>
+      </div>
+
+      <div id="pad"></div>
+    </main>
+  </div>
+
+  <dialog id="dlg-menu">
+    <h2>// menu</h2>
+    <div id="resume-row"><button class="row-btn" data-close>resume game</button></div>
+    <h3>new game</h3>
+    <div class="levels">
+      <button class="row-btn" data-new="1">easy <small>singles</small></button>
+      <button class="row-btn" data-new="2">medium <small>pairs · pointing</small></button>
+      <button class="row-btn" data-new="3">hard <small>triples · x-wing</small></button>
+      <button class="row-btn" data-new="4">expert <small>wings · fish · coloring</small></button>
+    </div>
+    <div class="menu-foot">
+      <button class="chip" id="open-stats">stats</button>
+      <button class="chip" id="open-settings">settings</button>
+    </div>
+  </dialog>
+
+  <dialog id="dlg-stats">
+    <h2>// stats</h2>
+    <table id="stats-table"></table>
+    <p class="fine">Best and average times only count unassisted wins. The streak counts consecutive unassisted wins; an assisted win or an abandoned game resets it.</p>
+    <div class="menu-foot"><button class="chip" data-close>close</button></div>
+  </dialog>
+
+  <dialog id="dlg-settings">
+    <h2>// settings</h2>
+    <label class="set">mistakes
+      <select id="set-mistakes">
+        <option value="request">on request (check button)</option>
+        <option value="conflicts">show conflicts live</option>
+        <option value="immediate">show wrong digits live*</option>
+      </select>
+    </label>
+    <label class="set">theme
+      <select id="set-theme">
+        <option value="system">follow system</option>
+        <option value="dark">dark</option>
+        <option value="light">light</option>
+      </select>
+    </label>
+    <label class="set chk"><input type="checkbox" id="set-haptics"> haptics</label>
+    <label class="set chk"><input type="checkbox" id="set-peers"> highlight row / col / box</label>
+    <p class="fine">* Marks the game as assisted. So do hints, filling candidates and the check button. Conflict highlighting doesn't, because it never looks at the solution.</p>
+    <div class="menu-foot">
+      <button class="chip danger" id="reset-stats">reset stats</button>
+      <button class="chip" data-close>close</button>
+    </div>
+  </dialog>
+
+  <dialog id="dlg-win">
+    <h2>// solved</h2>
+    <pre id="win-text"></pre>
+    <div class="menu-foot">
+      <button class="chip accent" id="win-again">next puzzle</button>
+      <button class="chip" id="win-menu">menu</button>
+    </div>
+  </dialog>
+
+  <dialog id="dlg-confirm">
+    <p id="confirm-text"></p>
+    <div class="menu-foot">
+      <button class="chip danger" id="confirm-yes">yes</button>
+      <button class="chip" data-close>cancel</button>
+    </div>
+  </dialog>
+
+  <script src="solver.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
