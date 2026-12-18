@@ -20,7 +20,7 @@
     inputMode: 'digit', swipe: true, longPress: true, longPressMs: 400, autoAdvance: true,
     mistakes: 'request', hintMode: 'progressive',
     hlPeers: true, hlSame: true, hlPossible: false, hlBivalue: false,
-    haptics: 'light', sound: true, soundStyle: 'blip', volume: 40, flash: true, wake: true,
+    haptics: 'light', sound: true, soundStyle: 'blip', volume: 40, flash: true, wake: true, v: 3,
   };
   const rawSettings = store.get('settings', {});
   if (typeof rawSettings.haptics === 'boolean') rawSettings.haptics = rawSettings.haptics ? 'light' : 'off';
@@ -28,6 +28,7 @@
   if ((rawSettings.v || 0) < 3) { rawSettings.boardPos = 'bottom'; rawSettings.v = 3; }
   const settings = Object.assign(JSON.parse(JSON.stringify(DEFAULTS)), rawSettings);
   settings.custom = Object.assign({ dark: {}, light: {} }, settings.custom);
+  for (const m of ['dark', 'light']) if (settings.custom[m].warn) { settings.custom[m].hint = settings.custom[m].warn; delete settings.custom[m].warn; }
   const saveSettings = () => store.set('settings', settings);
 
   const blankStats = () => ({ started: 0, won: 0, clean: 0, best: null, cleanTotal: 0, streak: 0, bestStreak: 0 });
@@ -40,8 +41,10 @@
   /* ================= runtime state ================= */
   let game = store.get('game', null);
   if (game && !game.proven) game.proven = new Array(81).fill(0);
-  let armed = null;          // digit 1..9, 'erase', or null (digit-first mode)
-  let notesMode = false;
+  const ui0 = store.get('ui', {});
+  const uiOk = game && !game.done && ui0.game === game.startedAt;   // only restore for the same game
+  let armed = uiOk && (ui0.armed === 'erase' || (ui0.armed >= 1 && ui0.armed <= 9)) ? ui0.armed : null; // digit 1..9, 'erase', or null
+  let notesMode = !!(uiOk && ui0.notesMode);
   let sel = -1;              // selected cell (cell-first) / last tapped cell (digit-first)
   let checkMarks = new Set();
   let flashCells = new Set();
@@ -70,21 +73,21 @@
     },
   };
   const PICKERS = [['bg', 'background'], ['panel', 'board'], ['line', 'thin lines'], ['lineStrong', 'thick lines'],
-    ['hl', 'same-digit highlight'], ['peerC', 'row / column / box shade'], ['warn', 'hint highlight']];
+    ['hl', 'same-digit highlight'], ['peerC', 'row / column / box shade'], ['hint', 'hint highlight']];
   const VIVID = {
     dark: ['#3ddc97', '#ffb000', '#5ec8ff', '#ffe600', '#ff6b6b', '#c792ff', '#ff8ad8', '#7cff4d', '#00e5ff', '#ffffff', '#ff9f43', '#4d7cff', '#a0a0a0'],
     light: ['#087a48', '#9a5800', '#0b6aa8', '#0033cc', '#c62828', '#6d3fb0', '#b0347a', '#3d8a00', '#00838f', '#000000', '#c45f00', '#2f4fd6', '#707070'],
   };
   const SWATCHES = {
     dark: {
-      hl: VIVID.dark, peerC: VIVID.dark, warn: VIVID.dark,
+      hl: VIVID.dark, peerC: VIVID.dark, hint: VIVID.dark,
       bg: ['#000000', '#0b0f0d', '#0f0b06', '#070c12', '#101010', '#16161d', '#0d1117', '#1a1410', '#0a1414', '#140a14', '#1c1c1c', '#121a16', '#1e2228'],
       panel: ['#000000', '#121a16', '#18120a', '#0e1620', '#151515', '#1b1b24', '#161b22', '#201811', '#0f1c1c', '#1c111c', '#242424', '#0b0f0d', '#2a2f36'],
       line: ['#2e4037', '#43331c', '#26394f', '#3a3a3a', '#4a4a4a', '#5c5c5c', '#2d333b', '#3b2f4a', '#2f4a4a', '#4a3b2f', '#30363d', '#404040', '#6b6b6b'],
       lineStrong: ['#7f998c', '#a88654', '#7896b8', '#9e9e9e', '#c8c8c8', '#f0f0f0', '#3ddc97', '#ffb000', '#5ec8ff', '#c792ff', '#ff8a65', '#6e7681', '#ffffff'],
     },
     light: {
-      hl: VIVID.light, peerC: VIVID.light, warn: VIVID.light,
+      hl: VIVID.light, peerC: VIVID.light, hint: VIVID.light,
       bg: ['#ffffff', '#f6f6f2', '#e6e9e3', '#f3ece0', '#e7eef5', '#efefef', '#f5efe6', '#eaf2ea', '#f0ebf5', '#e9e4d8', '#dfe3e8', '#fafafa', '#d8dcd5'],
       panel: ['#ffffff', '#f4f6f1', '#fbf6ec', '#f5f8fb', '#f7f7f7', '#fffdf7', '#f2f7f2', '#f7f2fa', '#eeeeee', '#fdfaf3', '#f0f4f8', '#e9ece6', '#e2e2e2'],
       line: ['#b6c0b4', '#cdbb9c', '#b4c4d6', '#bdbdbd', '#9e9e9e', '#8a8a8a', '#c9c9c9', '#a8b5a5', '#c4b8d0', '#b0a48c', '#aab4be', '#d0d0d0', '#707070'],
@@ -106,7 +109,7 @@
     const mode = themeMode();
     const p = Object.assign({}, (PRESETS[settings.preset] || PRESETS.phosphor)[mode]);
     if (mode === 'dark' && settings.amoled) Object.assign(p, { bg: '#000000', panel: '#000000', panel2: '#0f0f0f' });
-    p.hl = p.accent; p.peerC = p.accent;
+    p.hl = p.accent; p.peerC = p.accent; p.hint = p.warn;
     Object.assign(p, settings.custom[mode] || {});
     return { p, mode };
   }
@@ -117,7 +120,7 @@
       bg: p.bg, panel: p.panel, panel2: p.panel2, line: p.line, 'line-strong': p.lineStrong, text: p.text, dim: p.dim,
       given: p.given, user: p.accent, accent: p.accent, 'accent-ink': p.ink, warn: p.warn, err: p.err,
       peer: rgba(p.peerC, dark ? 0.1 : 0.08), same: rgba(p.hl, dark ? 0.3 : 0.24), sel: p.hl, 'nh-bg': p.hl, 'nh-ink': inkFor(p.hl),
-      'err-bg': rgba(p.err, 0.18), 'hint-cell': rgba(p.warn, 0.26), 'hint-unit': rgba(p.warn, 0.1),
+      'err-bg': rgba(p.err, 0.18), 'hint-cell': rgba(p.hint, 0.26), 'hint-unit': rgba(p.hint, 0.1), hint: p.hint,
       'hint-b': rgba(p.hb, 0.26), 'hint-b-line': p.hb,
     };
     const st = document.documentElement.style;
@@ -156,7 +159,8 @@
     padBtns.push(b);
   }
   const toolBtn = {};
-  $$('#tools button').forEach((b) => { toolBtn[b.dataset.tool] = b; b.addEventListener('click', () => onTool(b.dataset.tool)); });
+  $$('#tools button').forEach((b) => { toolBtn[b.dataset.tool] = b; b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (!b.disabled) onTool(b.dataset.tool); });
+    b.addEventListener('click', (e) => { if (e.detail === 0) onTool(b.dataset.tool); }); });
 
   /* ================= layout ================= */
   function layout() {
@@ -169,8 +173,8 @@
     let tool = fixedTool ?? 48, pad = fixedPad ?? 54;
     let board = Math.min(mw, 600, mh - overhead - tool - pad);
     let free = mh - overhead - tool - pad - board;
-    if (free > 0 && !fixedPad) { const add = Math.min(free * 0.6, 150 - pad); pad += add; free -= add; }
-    if (free > 0 && !fixedTool) { const add = Math.min(free * 0.45, 84 - tool); tool += add; free -= add; }
+    if (free > 0 && !fixedPad) { const add = Math.min(free * 0.65, 190 - pad); pad += add; free -= add; }
+    if (free > 0 && !fixedTool) { const add = Math.min(free * 0.5, 96 - tool); tool += add; free -= add; }
     board = Math.max(180, Math.floor(board));
     const st = document.documentElement.style;
     st.setProperty('--board', board + 'px');
@@ -281,7 +285,12 @@
   }
   setInterval(() => { $('#btn-timer').textContent = fmt(elapsed()); }, 250);
   setInterval(() => { if (clockRunning()) save(); }, 5000);
-  document.addEventListener('visibilitychange', syncClock);
+  let updateReady = false;   // a new version is installed: switch to it the next time the app is hidden
+  document.addEventListener('visibilitychange', () => {
+    syncClock();
+    if (document.visibilityState === 'hidden') { saveUi(); if (updateReady) location.reload(); }
+  });
+  function saveUi() { store.set('ui', { game: game && game.startedAt, armed, notesMode }); }
   function save() { if (game) store.set('game', Object.assign({}, game, { elapsed: elapsed() })); }
 
   /* ================= puzzle supply ================= */
@@ -341,6 +350,7 @@
     requestPuzzles();
   }
   function beginGame(level, pstr, source) {
+    pendingNew = null;
     const puzzle = SD.fromString(pstr);
     const solution = SD.solve(puzzle, 1).solution;
     game = {
@@ -423,11 +433,7 @@
       if (game.values.every((v, i) => v === sol(i))) { win(); return; }
       if (settings.mistakes !== 'immediate') { status('grid is full, but something is wrong', 'bad'); fx('error'); }
     }
-    if (settings.inputMode === 'digit' && settings.autoAdvance && typeof armed === 'number' && kind === 'place' && digitCount(armed) >= 9) {
-      let next = null;
-      for (let k = 1; k <= 8; k++) { const d = ((armed - 1 + k) % 9) + 1; if (digitCount(d) < 9) { next = d; break; } }
-      armed = next;
-    }
+    if (kind === 'place' && !(drag && drag.moved)) maybeAutoAdvance(placed);
     save();
     render();
   }
@@ -486,16 +492,28 @@
         return;
       }
       if (v === d) commit([[i, 0, 0]], { kind: 'erase' });
+      else if (v) { armed = v; fx('tap'); render(); }   // filled cell: arm its digit, like a given
       else commit(placeChanges(i, d));
       return;
     }
     if (v) armed = v;
     render();
   }
-  function writeDigit(i) {
-    if (!playable() || given(i) || typeof armed !== 'number') return;
+  // long-press / double-tap in notes mode: write the digit (on a given or filled cell: arm its digit)
+  function writeDigit(i, d) {
+    if (!playable()) return;
     sel = i;
-    commit(placeChanges(i, armed));
+    if (game.values[i] && (given(i) || game.values[i] !== d)) { armed = game.values[i]; fx('tap'); render(); return; }
+    if (game.values[i] === d) { render(); return; }
+    commit(placeChanges(i, d));
+  }
+  function maybeAutoAdvance(placed) {
+    if (settings.inputMode !== 'digit' || !settings.autoAdvance || typeof armed !== 'number') return;
+    if (!placed.some((i) => game.values[i] === armed) || digitCount(armed) < 9) return;
+    let next = null;
+    for (let k = 1; k <= 8; k++) { const d = ((armed - 1 + k) % 9) + 1; if (digitCount(d) < 9) { next = d; break; } }
+    armed = next;
+    sel = -1;            // same as switching digits by hand: drop the old cell highlight
   }
   function onDigit(d) {
     if (!playable()) return;
@@ -536,75 +554,88 @@
     const c = el && el.closest ? el.closest('#board .cell') : null;
     return c ? +c.dataset.i : -1;
   }
+  // Digit mode: nothing happens on touch-down. Release without moving = tap; moving into another cell = swipe
+  // (the start cell is then treated like every other swiped cell); holding = long-press (notes mode).
+  // The digit/tool is frozen at touch-down, so auto-advance can't change it mid-swipe.
+  let lastTap = null;   // {i, up, h}: for double-tap = write digit
   boardEl.addEventListener('pointerdown', (e) => {
     const i = cellAt(e.clientX, e.clientY);
     if (i < 0 || !playable()) return;
     e.preventDefault();
     try { boardEl.setPointerCapture(e.pointerId); } catch { /* ignore */ }
-    const deferred = settings.inputMode === 'digit' && notesMode && settings.longPress && typeof armed === 'number';
-    drag = { start: i, last: i, moved: false, fired: false, deferred, rec: null, timer: 0, noteAdd: null };
-    if (deferred) {
-      drag.timer = setTimeout(() => { if (drag && !drag.moved) { drag.fired = true; writeDigit(i); } }, settings.longPressMs);
-    } else {
-      const h0 = game.history.length;
-      onCell(i);
-      if (game && game.history.length > h0) drag.rec = game.history.length - 1;
+    if (hint) { hint = null; drag = null; render(); return; }      // first tap only closes an open hint
+    if (settings.inputMode === 'cell') { drag = null; onCell(i); return; }
+    const cw = cells[i].el.getBoundingClientRect().width;
+    drag = {
+      start: i, last: i, moved: false, fired: false, down: performance.now(), x0: e.clientX, y0: e.clientY, minTravel: cw * 0.45,
+      digit: typeof armed === 'number' ? armed : null, erase: armed === 'erase', notes: notesMode,
+      rec: null, timer: 0, noteAdd: null, placed: [],
+    };
+    if (drag.notes && drag.digit && settings.longPress) {
+      const d0 = drag;
+      d0.timer = setTimeout(() => { if (drag === d0 && !d0.moved) { d0.fired = true; lastTap = null; writeDigit(i, d0.digit); } }, settings.longPressMs);
     }
   });
   function swipeCommit(changes, kind) {
     const merge = drag.rec != null && drag.rec === game.history.length - 1;
     if (commit(changes, { kind, merge }) && game && !game.done) drag.rec = game.history.length - 1;
   }
-  function swipeNote(i) {
-    if (game.values[i] || given(i)) return;
-    const b = bit(armed);
-    const n = drag.noteAdd ? game.notes[i] | b : game.notes[i] & ~b;
-    if (n !== game.notes[i]) swipeCommit([[i, 0, n]], 'note');
+  function swipeApply(i) {
+    if (!playable()) return;
+    if (drag.erase) {
+      if (!given(i) && (game.values[i] || game.notes[i])) swipeCommit([[i, 0, 0]], 'erase');
+    } else if (drag.digit && drag.notes) {
+      const b = bit(drag.digit);
+      if (drag.noteAdd == null) {
+        const st = drag.start;
+        drag.noteAdd = !(!game.values[st] && game.notes[st] & b); // start cell has the note -> the swipe removes
+      }
+      if (game.values[i] || given(i)) return;
+      const n = drag.noteAdd ? game.notes[i] | b : game.notes[i] & ~b;
+      if (n !== game.notes[i]) swipeCommit([[i, 0, n]], 'note');
+    } else if (drag.digit) {
+      if (!game.values[i] && !given(i) && digitCount(drag.digit) < 9) {
+        swipeCommit(placeChanges(i, drag.digit), 'place');
+        drag && drag.placed.push(i);
+      }
+    }
   }
   boardEl.addEventListener('pointermove', (e) => {
     if (!drag) return;
     const i = cellAt(e.clientX, e.clientY);
     if (i < 0 || i === drag.last) return;
+    if (!settings.swipe) return;                                   // swipe off: any drift is still a tap
+    if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < drag.minTravel) return; // finger wobble over a border
+    const first = !drag.moved;
     drag.last = i; drag.moved = true;
     clearTimeout(drag.timer);
-    if (!settings.swipe || settings.inputMode !== 'digit' || !playable() || drag.fired) return;
-    if (armed === 'erase') {
-      if (!given(i) && (game.values[i] || game.notes[i])) swipeCommit([[i, 0, 0]], 'erase');
-    } else if (typeof armed === 'number' && notesMode) {
-      if (drag.noteAdd == null) {
-        const st = drag.start, b = bit(armed);
-        if (drag.deferred) {
-          // start cell wasn't toggled yet (long-press pending): the swipe decides add vs remove from it
-          drag.noteAdd = !(game.notes[st] & b);
-          swipeNote(st);
-        } else drag.noteAdd = !!(game.notes[st] & b); // onCell already toggled it
-      }
-      swipeNote(i);
-    } else if (typeof armed === 'number') {
-      if (!game.values[i] && !given(i)) swipeCommit(placeChanges(i, armed), 'place');
-    }
+    if (drag.fired || !settings.swipe || !playable()) return;
+    if (first) swipeApply(drag.start);
+    if (drag) swipeApply(i);
   });
-  let lastNoteTap = null;   // {i, t, h}: for double-tap = write digit
-  const endDrag = () => {
+  const endDrag = (e) => {
     if (!drag) return;
-    clearTimeout(drag.timer);
-    if (drag.deferred && !drag.fired && !drag.moved) {
-      const i = drag.start, now = performance.now();
-      if (lastNoteTap && lastNoteTap.i === i && now - lastNoteTap.t < 320) {
-        // second tap: drop the note toggle from the first tap, then write the digit
-        if (lastNoteTap.h != null && game.history.length - 1 === lastNoteTap.h) {
-          const rec = game.history.pop();
-          for (let k = rec.length - 1; k >= 0; k--) { const [j, v, n] = rec[k]; game.values[j] = v; game.notes[j] = n; }
-        }
-        lastNoteTap = null;
-        writeDigit(i);
-      } else {
-        const h0 = game.history.length;
-        onCell(i);
-        lastNoteTap = { i, t: now, h: game && game.history.length > h0 ? game.history.length - 1 : null };
-      }
-    }
+    const d = drag;
     drag = null;
+    clearTimeout(d.timer);
+    if (!game || game.done) return;
+    if (d.fired) return;
+    if (d.moved) { sel = d.last; maybeAutoAdvance(d.placed); save(); render(); return; }
+    if (e.type === 'pointercancel') return;                         // an interrupted touch is not a tap
+    const now = performance.now();
+    if (d.notes && d.digit && settings.longPress && lastTap && lastTap.i === d.start && d.down - lastTap.up < 300) {
+      // second tap of a double-tap: drop the first tap's note toggle, then write the digit
+      if (lastTap.h != null && game.history.length - 1 === lastTap.h) {
+        const rec = game.history.pop();
+        for (let k = rec.length - 1; k >= 0; k--) { const [j, v, n] = rec[k]; game.values[j] = v; game.notes[j] = n; }
+      }
+      lastTap = null;
+      writeDigit(d.start, d.digit);
+      return;
+    }
+    const h0 = game.history.length;
+    onCell(d.start);
+    lastTap = { i: d.start, up: now, h: game && game.history.length > h0 ? game.history.length - 1 : null };
   };
   boardEl.addEventListener('pointerup', endDrag);
   boardEl.addEventListener('pointercancel', endDrag);
@@ -638,7 +669,7 @@
     }
     const s = SD.initState(game.values);
     for (let i = 0; i < 81; i++) s.c[i] &= ~game.proven[i];
-    let step = null;
+    let step = null, skipped = 0;
     for (let guard = 0; guard < 300; guard++) {
       step = SD.findStep(s);
       if (!step || step.placements.length) break;
@@ -646,6 +677,7 @@
       const done = step.elims.every(([i, d]) => game.notes[i] && !(game.notes[i] & bit(d)));
       if (!done) break;
       for (const [i, d] of step.elims) { game.proven[i] |= bit(d); s.c[i] &= ~bit(d); }
+      skipped++;
       step = null;
     }
     save();
@@ -657,6 +689,7 @@
         text: `None of my techniques find a step from here, so here is a cell: ${SD.rc(best)} = ${sol(best)}.`,
       };
     }
+    if (skipped && step.tech !== 'Reveal') step.text += ` (Skipped ${skipped} earlier step${skipped > 1 ? 's' : ''} your notes already cover.)`;
     step.cands = s.c;
     step.apply = () => {
       const notes = new Map();
@@ -715,7 +748,7 @@
       for (let i = 0; i < 81; i++) if (V[i] && V[i] !== sol(i)) err.add(i);
     }
     const tc = settings.hlPossible || settings.hlBivalue ? trueCands() : null;
-    const dc = settings.hlPossible && hd ? derived() : null;
+    const dc = settings.hlPossible && hd ? (tc || trueCands()) : null;
 
     const H = hint ? hint.step : null, stage = hint ? hint.stage : 0;
     const hUnit = new Set(), hCell = new Set(), hPlace = new Set(), hElim = new Map();
@@ -1085,12 +1118,12 @@
   function drawCalendar() {
     const host = $('#cal-chart');
     const weeks = 20, cs = 14, gap = 3, L = 24, T = 16;
-    const day = 86400000;
+    const key = (dt) => `${dt.getFullYear()}-${dt.getMonth()}-${dt.getDate()}`;
     const today = new Date(); today.setHours(0, 0, 0, 0);
     const dow = (today.getDay() + 6) % 7; // Monday = 0
-    const start = today.getTime() - (dow + (weeks - 1) * 7) * day;
+    const back = dow + (weeks - 1) * 7;   // days from the first cell to today
     const per = {};
-    for (const h of history) { const d = new Date(h.d); d.setHours(0, 0, 0, 0); per[d.getTime()] = (per[d.getTime()] || 0) + 1; }
+    for (const h of history) { const k = key(new Date(h.d)); per[k] = (per[k] || 0) + 1; }
     const { p } = palette();
     const shade = (n) => (n <= 0 ? p.panel2 : n === 1 ? rgba(p.accent, 0.35) : n === 2 ? rgba(p.accent, 0.6) : n <= 4 ? rgba(p.accent, 0.82) : p.accent);
     const W = L + weeks * (cs + gap), Hh = T + 7 * (cs + gap) + 22;
@@ -1099,15 +1132,15 @@
     let lastMonth = -1;
     for (let w = 0; w < weeks; w++) {
       for (let r = 0; r < 7; r++) {
-        const ts = start + (w * 7 + r) * day;
-        if (ts > today.getTime()) continue;
-        const d = new Date(ts);
+        const off = w * 7 + r;
+        if (off > back) continue;
+        const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - back + off);
         if (r === 0 && d.getMonth() !== lastMonth) {
           lastMonth = d.getMonth();
           s += `<text x="${L + w * (cs + gap)}" y="10">${d.toLocaleDateString(undefined, { month: 'short' })}</text>`;
         }
-        const n = per[ts] || 0;
-        s += `<rect class="day" data-ts="${ts}" data-n="${n}" x="${L + w * (cs + gap)}" y="${T + r * (cs + gap)}" width="${cs}" height="${cs}" rx="3" fill="${shade(n)}"/>`;
+        const n = per[key(d)] || 0;
+        s += `<rect class="day" data-ts="${d.getTime()}" data-n="${n}" x="${L + w * (cs + gap)}" y="${T + r * (cs + gap)}" width="${cs}" height="${cs}" rx="3" fill="${shade(n)}"/>`;
       }
     }
     const ly = T + 7 * (cs + gap) + 8;
@@ -1119,7 +1152,7 @@
       const n = +r.dataset.n;
       $('#cal-readout').textContent = `${fmtDate(+r.dataset.ts)}: ${n} game${n === 1 ? '' : 's'} solved`;
     }));
-    $('#cal-readout').textContent = `${history.length} solves in total · tap a day`;
+    $('#cal-readout').textContent = `${history.length} solve${history.length === 1 ? '' : 's'} in total · tap a day`;
   }
   $('#open-stats').addEventListener('click', () => { renderStats(); open('#dlg-stats'); });
 
@@ -1138,7 +1171,7 @@
     navigator.serviceWorker.register('sw.js').catch(() => {});
     let hadController = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (hadController) status('update installed — reopen the app to use it');
+      if (hadController) updateReady = true;
       hadController = true;
     });
   }

@@ -1,12 +1,12 @@
 /* Cache-first service worker. Bump VERSION on every deploy so phones pick up the update. */
-const VERSION = 'sudoku-v4';
+const VERSION = 'sudoku-v5';
 const ASSETS = [
   './', 'index.html', 'style.css', 'app.js', 'solver.js', 'worker.js', 'puzzles.json',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png',
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(ASSETS.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {

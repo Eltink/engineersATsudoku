@@ -45,11 +45,11 @@ Puzzles the solver can't finish with these techniques are discarded, so every pu
 
 ### Controls
 
-**Digit-first (default):** tap a digit to arm it, then tap cells, or swipe across them to fill several at once (one undo step). In notes mode, tapping toggles a pencil mark and long-pressing writes the digit itself. When a digit is finished, the next one is armed automatically.
+**Digit-first (default):** tap a digit to arm it, then tap cells. Tapping a filled cell or a given arms its digit; tapping a cell that already holds the armed digit clears it. Swipe across cells to fill several at once (one undo step). In notes mode the swipe adds the note, or removes it if the first cell already had it; with the eraser armed it clears. A swipe keeps the digit it started with and stops when that digit is complete. In notes mode a tap toggles a pencil mark, and a long-press or double-tap writes the digit. When a digit is finished, the next one is armed. If a hint is open, the first tap on the board just closes it.
 **Cell-first (settings → input):** tap a cell, then tap a digit.
 
 - **cands:** overwrites every empty cell with all its valid candidates. Undo restores your old notes.
-- **hint:** ignores your notes. It works from the true candidates plus eliminations from hints you've applied, so partial notes never block it. Progressive by default: 1) technique + region, 2) the pattern highlighted, 3) the full explanation + apply.
+- **hint:** works from the true candidates plus eliminations from hints you've applied, so partial notes never block it. It skips steps whose eliminations your notes already show, and says how many it skipped. Progressive by default: 1) technique + region, 2) the pattern highlighted, 3) the full explanation + apply.
 - **check:** marks wrong digits. Tap the timer to pause.
 
 Hints, cands, check and "show wrong digits live" mark the game as *assisted*. Assisted wins don't count toward best or average times.
