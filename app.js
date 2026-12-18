@@ -16,7 +16,7 @@
   };
   const DEFAULTS = {
     theme: 'system', preset: 'phosphor', amoled: false, custom: { dark: {}, light: {} },
-    digitSize: 100, noteSize: 100, padH: 0, toolH: 0, boardPos: 'center', padCounts: 'remaining',
+    digitSize: 100, noteSize: 100, padH: 0, toolH: 0, boardPos: 'bottom', padCounts: 'remaining',
     inputMode: 'digit', swipe: true, longPress: true, longPressMs: 400, autoAdvance: true,
     mistakes: 'request', hintMode: 'progressive',
     hlPeers: true, hlSame: true, hlPossible: false, hlBivalue: false,
@@ -25,6 +25,7 @@
   const rawSettings = store.get('settings', {});
   if (typeof rawSettings.haptics === 'boolean') rawSettings.haptics = rawSettings.haptics ? 'light' : 'off';
   if ('peers' in rawSettings) { rawSettings.hlPeers = rawSettings.peers; delete rawSettings.peers; }
+  if ((rawSettings.v || 0) < 3) { rawSettings.boardPos = 'bottom'; rawSettings.v = 3; }
   const settings = Object.assign(JSON.parse(JSON.stringify(DEFAULTS)), rawSettings);
   settings.custom = Object.assign({ dark: {}, light: {} }, settings.custom);
   const saveSettings = () => store.set('settings', settings);
@@ -68,15 +69,22 @@
       light: { bg: '#ffffff', panel: '#ffffff', panel2: '#ececec', line: '#8a8a8a', lineStrong: '#000000', text: '#000000', dim: '#303030', given: '#000000', accent: '#0033cc', ink: '#ffffff', warn: '#b35900', err: '#cc0000', hb: '#a0008c' },
     },
   };
-  const PICKERS = [['bg', 'background'], ['panel', 'board'], ['line', 'thin lines'], ['lineStrong', 'thick lines']];
+  const PICKERS = [['bg', 'background'], ['panel', 'board'], ['line', 'thin lines'], ['lineStrong', 'thick lines'],
+    ['hl', 'same-digit highlight'], ['peerC', 'row / column / box shade'], ['warn', 'hint highlight']];
+  const VIVID = {
+    dark: ['#3ddc97', '#ffb000', '#5ec8ff', '#ffe600', '#ff6b6b', '#c792ff', '#ff8ad8', '#7cff4d', '#00e5ff', '#ffffff', '#ff9f43', '#4d7cff', '#a0a0a0'],
+    light: ['#087a48', '#9a5800', '#0b6aa8', '#0033cc', '#c62828', '#6d3fb0', '#b0347a', '#3d8a00', '#00838f', '#000000', '#c45f00', '#2f4fd6', '#707070'],
+  };
   const SWATCHES = {
     dark: {
+      hl: VIVID.dark, peerC: VIVID.dark, warn: VIVID.dark,
       bg: ['#000000', '#0b0f0d', '#0f0b06', '#070c12', '#101010', '#16161d', '#0d1117', '#1a1410', '#0a1414', '#140a14', '#1c1c1c', '#121a16', '#1e2228'],
       panel: ['#000000', '#121a16', '#18120a', '#0e1620', '#151515', '#1b1b24', '#161b22', '#201811', '#0f1c1c', '#1c111c', '#242424', '#0b0f0d', '#2a2f36'],
       line: ['#2e4037', '#43331c', '#26394f', '#3a3a3a', '#4a4a4a', '#5c5c5c', '#2d333b', '#3b2f4a', '#2f4a4a', '#4a3b2f', '#30363d', '#404040', '#6b6b6b'],
       lineStrong: ['#7f998c', '#a88654', '#7896b8', '#9e9e9e', '#c8c8c8', '#f0f0f0', '#3ddc97', '#ffb000', '#5ec8ff', '#c792ff', '#ff8a65', '#6e7681', '#ffffff'],
     },
     light: {
+      hl: VIVID.light, peerC: VIVID.light, warn: VIVID.light,
       bg: ['#ffffff', '#f6f6f2', '#e6e9e3', '#f3ece0', '#e7eef5', '#efefef', '#f5efe6', '#eaf2ea', '#f0ebf5', '#e9e4d8', '#dfe3e8', '#fafafa', '#d8dcd5'],
       panel: ['#ffffff', '#f4f6f1', '#fbf6ec', '#f5f8fb', '#f7f7f7', '#fffdf7', '#f2f7f2', '#f7f2fa', '#eeeeee', '#fdfaf3', '#f0f4f8', '#e9ece6', '#e2e2e2'],
       line: ['#b6c0b4', '#cdbb9c', '#b4c4d6', '#bdbdbd', '#9e9e9e', '#8a8a8a', '#c9c9c9', '#a8b5a5', '#c4b8d0', '#b0a48c', '#aab4be', '#d0d0d0', '#707070'],
@@ -89,10 +97,16 @@
     const n = parseInt(hex.slice(1), 16);
     return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
   }
+  function inkFor(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    const lum = 0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255);
+    return lum > 140 ? '#000000' : '#ffffff';
+  }
   function palette() {
     const mode = themeMode();
     const p = Object.assign({}, (PRESETS[settings.preset] || PRESETS.phosphor)[mode]);
     if (mode === 'dark' && settings.amoled) Object.assign(p, { bg: '#000000', panel: '#000000', panel2: '#0f0f0f' });
+    p.hl = p.accent; p.peerC = p.accent;
     Object.assign(p, settings.custom[mode] || {});
     return { p, mode };
   }
@@ -102,7 +116,7 @@
     const v = {
       bg: p.bg, panel: p.panel, panel2: p.panel2, line: p.line, 'line-strong': p.lineStrong, text: p.text, dim: p.dim,
       given: p.given, user: p.accent, accent: p.accent, 'accent-ink': p.ink, warn: p.warn, err: p.err,
-      peer: rgba(p.accent, dark ? 0.08 : 0.07), same: rgba(p.accent, dark ? 0.24 : 0.2), sel: p.accent,
+      peer: rgba(p.peerC, dark ? 0.1 : 0.08), same: rgba(p.hl, dark ? 0.3 : 0.24), sel: p.hl, 'nh-bg': p.hl, 'nh-ink': inkFor(p.hl),
       'err-bg': rgba(p.err, 0.18), 'hint-cell': rgba(p.warn, 0.26), 'hint-unit': rgba(p.warn, 0.1),
       'hint-b': rgba(p.hb, 0.26), 'hint-b-line': p.hb,
     };
@@ -570,10 +584,26 @@
       if (!game.values[i] && !given(i)) swipeCommit(placeChanges(i, armed), 'place');
     }
   });
+  let lastNoteTap = null;   // {i, t, h}: for double-tap = write digit
   const endDrag = () => {
     if (!drag) return;
     clearTimeout(drag.timer);
-    if (drag.deferred && !drag.fired && !drag.moved) onCell(drag.start);
+    if (drag.deferred && !drag.fired && !drag.moved) {
+      const i = drag.start, now = performance.now();
+      if (lastNoteTap && lastNoteTap.i === i && now - lastNoteTap.t < 320) {
+        // second tap: drop the note toggle from the first tap, then write the digit
+        if (lastNoteTap.h != null && game.history.length - 1 === lastNoteTap.h) {
+          const rec = game.history.pop();
+          for (let k = rec.length - 1; k >= 0; k--) { const [j, v, n] = rec[k]; game.values[j] = v; game.notes[j] = n; }
+        }
+        lastNoteTap = null;
+        writeDigit(i);
+      } else {
+        const h0 = game.history.length;
+        onCell(i);
+        lastNoteTap = { i, t: now, h: game && game.history.length > h0 ? game.history.length - 1 : null };
+      }
+    }
     drag = null;
   };
   boardEl.addEventListener('pointerup', endDrag);
@@ -608,7 +638,17 @@
     }
     const s = SD.initState(game.values);
     for (let i = 0; i < 81; i++) s.c[i] &= ~game.proven[i];
-    let step = SD.findStep(s);
+    let step = null;
+    for (let guard = 0; guard < 300; guard++) {
+      step = SD.findStep(s);
+      if (!step || step.placements.length) break;
+      // Already reflected in the player's notes: every target cell has notes and none of them still shows the digit.
+      const done = step.elims.every(([i, d]) => game.notes[i] && !(game.notes[i] & bit(d)));
+      if (!done) break;
+      for (const [i, d] of step.elims) { game.proven[i] |= bit(d); s.c[i] &= ~bit(d); }
+      step = null;
+    }
+    save();
     if (!step) {
       let best = -1;
       for (let i = 0; i < 81; i++) if (!game.values[i] && (best < 0 || POP[s.c[i]] < POP[s.c[best]])) best = i;

@@ -68,7 +68,7 @@ body.pos-bottom #board-wrap { margin: auto 0 0; }
   font-size: calc(2.6cqw * var(--ns)); color: var(--dim); padding: 1px;
 }
 .notes span { display: flex; align-items: center; justify-content: center; border-radius: 2px; }
-.notes span.nh { color: var(--accent-ink); background: var(--accent); font-weight: 700; }
+.notes span.nh { color: var(--nh-ink); background: var(--nh-bg); font-weight: 700; }
 .notes span.ne { color: var(--err); text-decoration: line-through; font-weight: 700; }
 .notes span.nk { color: var(--warn); font-weight: 700; }
 
