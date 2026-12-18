@@ -528,7 +528,7 @@
     e.preventDefault();
     try { boardEl.setPointerCapture(e.pointerId); } catch { /* ignore */ }
     const deferred = settings.inputMode === 'digit' && notesMode && settings.longPress && typeof armed === 'number';
-    drag = { start: i, last: i, moved: false, fired: false, deferred, rec: null, timer: 0 };
+    drag = { start: i, last: i, moved: false, fired: false, deferred, rec: null, timer: 0, noteAdd: null };
     if (deferred) {
       drag.timer = setTimeout(() => { if (drag && !drag.moved) { drag.fired = true; writeDigit(i); } }, settings.longPressMs);
     } else {
@@ -537,16 +537,38 @@
       if (game && game.history.length > h0) drag.rec = game.history.length - 1;
     }
   });
+  function swipeCommit(changes, kind) {
+    const merge = drag.rec != null && drag.rec === game.history.length - 1;
+    if (commit(changes, { kind, merge }) && game && !game.done) drag.rec = game.history.length - 1;
+  }
+  function swipeNote(i) {
+    if (game.values[i] || given(i)) return;
+    const b = bit(armed);
+    const n = drag.noteAdd ? game.notes[i] | b : game.notes[i] & ~b;
+    if (n !== game.notes[i]) swipeCommit([[i, 0, n]], 'note');
+  }
   boardEl.addEventListener('pointermove', (e) => {
     if (!drag) return;
     const i = cellAt(e.clientX, e.clientY);
     if (i < 0 || i === drag.last) return;
     drag.last = i; drag.moved = true;
     clearTimeout(drag.timer);
-    if (!settings.swipe || settings.inputMode !== 'digit' || notesMode || typeof armed !== 'number' || !playable()) return;
-    if (game.values[i] || given(i)) return;
-    const merge = drag.rec != null && drag.rec === game.history.length - 1;
-    if (commit(placeChanges(i, armed), { merge }) && game && !game.done) drag.rec = game.history.length - 1;
+    if (!settings.swipe || settings.inputMode !== 'digit' || !playable() || drag.fired) return;
+    if (armed === 'erase') {
+      if (!given(i) && (game.values[i] || game.notes[i])) swipeCommit([[i, 0, 0]], 'erase');
+    } else if (typeof armed === 'number' && notesMode) {
+      if (drag.noteAdd == null) {
+        const st = drag.start, b = bit(armed);
+        if (drag.deferred) {
+          // start cell wasn't toggled yet (long-press pending): the swipe decides add vs remove from it
+          drag.noteAdd = !(game.notes[st] & b);
+          swipeNote(st);
+        } else drag.noteAdd = !!(game.notes[st] & b); // onCell already toggled it
+      }
+      swipeNote(i);
+    } else if (typeof armed === 'number') {
+      if (!game.values[i] && !given(i)) swipeCommit(placeChanges(i, armed), 'place');
+    }
   });
   const endDrag = () => {
     if (!drag) return;
